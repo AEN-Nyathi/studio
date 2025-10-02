@@ -6,8 +6,7 @@ import type { Timestamp } from "firebase/firestore";
 function normalizeBooking(doc: any): Booking {
     const data = doc.data();
     
-    // Normalize date fields. Customer site uses `timestamp`, `createdAt`. Admin uses `submissionDate`, `bookingDate`.
-    const submissionDate = data.submissionDate || data.timestamp || data.createdAt;
+    const submissionDate = data.submissionDate || data.timestamp;
     const bookingDate = data.bookingDate || data.dates;
 
     return {
@@ -29,15 +28,12 @@ function normalizeBooking(doc: any): Booking {
 export async function getBookings(): Promise<Booking[]> {
   try {
     const bookingsCol = collection(db, "bookings");
-    // Use a common field for ordering that should exist on both data structures, like a server-side timestamp
-    // Assuming 'timestamp' or 'submissionDate' is set via serverTimestamp()
     const q = query(bookingsCol, orderBy("submissionDate", "desc"));
     
     let bookingSnapshot;
     try {
         bookingSnapshot = await getDocs(q);
     } catch (e) {
-        // Fallback if submissionDate doesn't exist on all documents
         console.warn("Could not query by 'submissionDate', falling back to 'timestamp'");
         const fallbackQuery = query(bookingsCol, orderBy("timestamp", "desc"));
         bookingSnapshot = await getDocs(fallbackQuery);
@@ -47,7 +43,18 @@ export async function getBookings(): Promise<Booking[]> {
     return bookingsList;
   } catch (error) {
     console.error("Error fetching bookings: ", error);
-    return [];
+    // If the primary query fails, attempt a more generic fetch without ordering
+    try {
+        console.log("Attempting fallback fetch without ordering...");
+        const bookingsCol = collection(db, "bookings");
+        const fallbackSnapshot = await getDocs(bookingsCol);
+        const bookingsList = fallbackSnapshot.docs.map(normalizeBooking);
+        // Manual sort on the client-side as a last resort
+        return bookingsList.sort((a, b) => (b.submissionDate as Date).getTime() - (a.submissionDate as Date).getTime());
+    } catch (fallbackError) {
+        console.error("Fallback fetch also failed: ", fallbackError);
+        return [];
+    }
   }
 }
 
@@ -59,7 +66,7 @@ export async function getRecentBookings(count: number = 5): Promise<Booking[]> {
           q = query(bookingsCol, orderBy("submissionDate", "desc"), limit(count));
           const snapshot = await getDocs(q);
           if (snapshot.empty) {
-            throw new Error("submissionDate query empty");
+            throw new Error("submissionDate query empty, attempting fallback");
           }
           return snapshot.docs.map(normalizeBooking);
         } catch (e) {
