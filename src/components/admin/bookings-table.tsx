@@ -175,7 +175,7 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
                     </Dialog>
                   </TableCell>
                   <TableCell className="text-right">
-                    {booking.status === 'Pending' && (
+                    {booking.status === 'Pending' && booking.id && (
                         <div className="flex gap-2 justify-end">
                             <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Confirmed')}>
                                 <Check className="h-4 w-4" />
