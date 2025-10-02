@@ -28,6 +28,25 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { updateBookingStatus } from "@/lib/actions";
 import { useToast } from "@/hooks/use-toast";
 
+// Simple WhatsApp Icon SVG
+const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+);
+
+
 type SortKey = 'name' | 'destination' | 'bookingDate' | 'status';
 
 export function BookingsTable({ bookings }: { bookings: Booking[] }) {
@@ -85,9 +104,7 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
       });
 
       if (status === 'Confirmed' && phone) {
-        const message = `Hello ${name}, your booking for ${destination} is confirmed! We look forward to seeing you.`;
-        const whatsappUrl = `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
-        window.open(whatsappUrl, '_blank');
+        sendWhatsAppMessage(phone, name, destination);
       }
     } else {
       toast({
@@ -96,6 +113,12 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
         description: result.error || "An unknown error occurred.",
       });
     }
+  };
+
+  const sendWhatsAppMessage = (phone: string, name: string, destination: string) => {
+    const message = `Hello ${name}, your booking for ${destination} is confirmed! We look forward to seeing you.`;
+    const whatsappUrl = `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, '_blank');
   };
 
 
@@ -175,16 +198,23 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
                     </Dialog>
                   </TableCell>
                   <TableCell className="text-right">
-                    {booking.status === 'Pending' && booking.id && (
-                        <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Confirmed')}>
-                                <Check className="h-4 w-4" />
+                    <div className="flex gap-2 justify-end">
+                        {booking.status === 'Pending' && booking.id && (
+                            <>
+                                <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Confirmed')}>
+                                    <Check className="h-4 w-4" />
+                                </Button>
+                                <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Cancelled')}>
+                                    <Trash className="h-4 w-4" />
+                                </Button>
+                            </>
+                        )}
+                         {booking.status === 'Confirmed' && booking.phone && (
+                            <Button variant="outline" size="icon" onClick={() => sendWhatsAppMessage(booking.phone!, booking.name, booking.destination)}>
+                                <WhatsAppIcon className="h-4 w-4 text-green-500" />
                             </Button>
-                            <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Cancelled')}>
-                                <Trash className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    )}
+                        )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
