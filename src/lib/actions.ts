@@ -8,11 +8,21 @@ import { db } from "@/lib/firebase";
 import { summarizeBookingRequest } from "@/ai/flows/summarize-booking-requests";
 
 const bookingFormSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  destination: z.string().min(2),
-  groupSize: z.coerce.number().int().min(1),
-  bookingDate: z.date(),
+  name: z.string().min(2, {
+    message: "Name must be at least 2 characters.",
+  }),
+  email: z.string().email({
+    message: "Please enter a valid email address.",
+  }),
+  destination: z.string().min(2, {
+    message: "Destination is required.",
+  }),
+  groupSize: z.coerce.number().int().min(1, {
+    message: "Group size must be at least 1.",
+  }),
+  bookingDate: z.date({
+    required_error: "A booking date is required.",
+  }),
   comments: z.string().optional(),
 });
 
@@ -40,7 +50,7 @@ export async function submitBooking(data: BookingFormValues): Promise<{ success:
       destination,
       groupSize,
       bookingDate: Timestamp.fromDate(bookingDate),
-      submissionDate: Timestamp.now(),
+      submissionDate: Timestamp.now(), // Changed from createdAt
       comments: comments || "",
       summary,
       status: 'Pending' as const,
