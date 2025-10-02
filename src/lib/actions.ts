@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { collection, addDoc, Timestamp } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, Timestamp } from "firebase/firestore";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/firebase";
@@ -24,6 +24,7 @@ const bookingFormSchema = z.object({
     required_error: "A booking date is required.",
   }),
   comments: z.string().optional(),
+  phone: z.string().optional(),
 });
 
 type BookingFormValues = z.infer<typeof bookingFormSchema>;
@@ -35,7 +36,7 @@ export async function submitBooking(data: BookingFormValues): Promise<{ success:
     return { success: false, error: "Invalid data provided." };
   }
 
-  const { name, email, destination, groupSize, bookingDate, comments } = validation.data;
+  const { name, email, destination, groupSize, bookingDate, comments, phone } = validation.data;
 
   try {
     let summary = "No comments provided.";
@@ -50,11 +51,12 @@ export async function submitBooking(data: BookingFormValues): Promise<{ success:
       destination,
       groupSize,
       bookingDate: Timestamp.fromDate(bookingDate),
-      submissionDate: Timestamp.now(), // Changed from createdAt
+      submissionDate: Timestamp.now(),
       comments: comments || "",
       summary,
       status: 'Pending' as const,
-      avatarUrl: `https://picsum.photos/seed/${encodeURIComponent(email)}/40/40`
+      avatarUrl: `https://picsum.photos/seed/${encodeURIComponent(email)}/40/40`,
+      phone: phone || '',
     };
 
     await addDoc(collection(db, "bookings"), newBooking);
@@ -75,4 +77,23 @@ export async function submitBooking(data: BookingFormValues): Promise<{ success:
     console.error("Error submitting booking:", error);
     return { success: false, error: "Failed to submit booking request." };
   }
+}
+
+export async function updateBookingStatus(bookingId: string, status: 'Confirmed' | 'Cancelled'): Promise<{ success: boolean; error?: string }> {
+    if (!bookingId) {
+        return { success: false, error: "Booking ID is required." };
+    }
+
+    try {
+        const bookingRef = doc(db, "bookings", bookingId);
+        await updateDoc(bookingRef, { status });
+        
+        revalidatePath('/bookings');
+        revalidatePath('/');
+
+        return { success: true };
+    } catch (error) {
+        console.error("Error updating booking status:", error);
+        return { success: false, error: "Failed to update booking status." };
+    }
 }

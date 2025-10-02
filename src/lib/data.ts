@@ -13,6 +13,7 @@ function normalizeBooking(doc: any): Booking {
         id: doc.id,
         name: data.name || '',
         email: data.email || '',
+        phone: data.phone || '',
         destination: data.destination || '',
         groupSize: data.groupSize || 1,
         bookingDate: bookingDate ? (bookingDate as Timestamp).toDate() : new Date(),

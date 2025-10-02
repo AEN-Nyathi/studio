@@ -25,19 +25,26 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Booking } from "@/lib/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { updateBookingStatus } from "@/lib/actions";
+import { useToast } from "@/hooks/use-toast";
 
 type SortKey = 'name' | 'destination' | 'bookingDate' | 'status';
 
 export function BookingsTable({ bookings }: { bookings: Booking[] }) {
+  const { toast } = useToast();
   const [data, setData] = React.useState(bookings);
   const [filter, setFilter] = React.useState("");
   const [sortConfig, setSortConfig] = React.useState<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null);
+
+  React.useEffect(() => {
+    setData(bookings);
+  }, [bookings]);
 
   const filteredData = React.useMemo(() => {
     let tableData = [...data];
     if (filter) {
       tableData = tableData.filter(booking =>
-        [booking.name, booking.email, booking.destination].some(value =>
+        [booking.name, booking.email, booking.destination, booking.phone].some(value =>
           String(value).toLowerCase().includes(filter.toLowerCase())
         )
       );
@@ -68,16 +75,35 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
     setSortConfig({ key, direction });
   };
   
-  const updateStatus = (id: string, status: Booking['status']) => {
-    setData(currentData => currentData.map(item => item.id === id ? { ...item, status } : item));
-    // In a real app, this would be a server action to update Firestore
+  const handleUpdateStatus = async (id: string, phone: string | undefined, name: string, destination: string, status: 'Confirmed' | 'Cancelled') => {
+    const result = await updateBookingStatus(id, status);
+    if (result.success) {
+      setData(currentData => currentData.map(item => item.id === id ? { ...item, status } : item));
+      toast({
+        title: `Booking ${status}`,
+        description: `The booking for ${name} has been updated.`,
+      });
+
+      if (status === 'Confirmed' && phone) {
+        const message = `Hello ${name}, your booking for ${destination} is confirmed! We look forward to seeing you.`;
+        const whatsappUrl = `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, '_blank');
+      }
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: result.error || "An unknown error occurred.",
+      });
+    }
   };
+
 
   return (
     <div className="w-full">
       <div className="flex items-center py-4">
         <Input
-          placeholder="Filter by name, email, or destination..."
+          placeholder="Filter by name, email, destination, or phone..."
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           className="max-w-sm"
@@ -117,6 +143,7 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
                         <div>
                             <div className="font-medium">{booking.name}</div>
                             <div className="text-sm text-muted-foreground">{booking.email}</div>
+                             {booking.phone && <div className="text-xs text-muted-foreground">{booking.phone}</div>}
                         </div>
                     </div>
                   </TableCell>
@@ -150,10 +177,10 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
                   <TableCell className="text-right">
                     {booking.status === 'Pending' && (
                         <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="icon" onClick={() => updateStatus(booking.id!, 'Confirmed')}>
+                            <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Confirmed')}>
                                 <Check className="h-4 w-4" />
                             </Button>
-                            <Button variant="outline" size="icon" onClick={() => updateStatus(booking.id!, 'Cancelled')}>
+                            <Button variant="outline" size="icon" onClick={() => handleUpdateStatus(booking.id!, booking.phone, booking.name, booking.destination, 'Cancelled')}>
                                 <Trash className="h-4 w-4" />
                             </Button>
                         </div>

@@ -4,6 +4,7 @@ export type Booking = {
   id?: string;
   name: string;
   email: string;
+  phone?: string;
   destination: string;
   groupSize: number;
   bookingDate: Date | Timestamp;
