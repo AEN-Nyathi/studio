@@ -1,6 +1,8 @@
 import { getBookings } from "@/lib/data";
 import { BookingsTable } from "@/components/admin/bookings-table";
 
+export const dynamic = 'force-dynamic';
+
 export default async function BookingsPage() {
   const bookings = await getBookings();
   return (
